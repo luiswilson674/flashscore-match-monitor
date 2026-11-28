@@ -73,7 +73,9 @@ async def stats(page, item):
     await score.wait_for(timeout=15000)
     # The main match tab must be active: choose overall match stats, never half stats.
     stats_tab = page.get_by_role('tab', name='Stats', exact=True)
-    await stats_tab.wait_for(timeout=10000)
+    # Header tabs render before the score. No Stats tab means no shot coverage.
+    if await stats_tab.count() != 1:
+        return None
     href = await stats_tab.get_attribute('href')
     if not href:
         return None
