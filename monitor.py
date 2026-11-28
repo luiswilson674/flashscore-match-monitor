@@ -116,12 +116,23 @@ async def run():
         browser = await p.chromium.launch(headless=True)
         context = await browser.new_context(locale='en-US')
         page = await context.new_page()
+        print('Loading live page', flush=True)
         await page.goto('https://www.flashscore.com/live/',
                         wait_until='domcontentloaded', timeout=30000)
+        print('Live page loaded', await page.title(), flush=True)
         await reject_cookies(page)
-        await page.locator('.event__match--live').first.wait_for(timeout=20000)
+        try:
+            await page.locator('.event__match--live').first.wait_for(timeout=20000)
+        except Exception:
+            print('Public page excerpt:', (await page.locator('body').inner_text())[:1200], flush=True)
+            raise
+        print('Live rows ready', await page.locator('.event__match--live').count(), flush=True)
         for button in await page.get_by_role('button', name='Display all matches of this league!', exact=True).all():
-            await button.click(timeout=5000)
+            if await button.is_visible():
+                try:
+                    await button.click(timeout=3000)
+                except Exception:
+                    print('League expansion unavailable', flush=True)
         rows = await page.locator('.event__match--live').evaluate_all('''es => es.map(e => ({
           url: e.querySelector('a.eventRowLink')?.href,
           clock: e.querySelector('.event__stage')?.textContent || '',
