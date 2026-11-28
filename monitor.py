@@ -13,6 +13,7 @@ STATE = Path('state.json')
 DRY_RUN = os.environ.get('DRY_RUN', 'true').lower() == 'true'
 RULE = 'zero-shots-v1'
 RULE2 = 'shot-gap-v1'
+ALLOWED_LEAGUES = json.loads(Path(__file__).with_name('leagues.json').read_text())['leagues']
 
 def minute(text):
     if re.search(r'half\s*time|half\s*time', text, re.I):
@@ -44,17 +45,19 @@ def eligible2(data):
     if values is None:
         return False
     m, hs, aws, ht, at, hot, aot = values
-    return abs(hot - aot) >= 4 or abs(ht - at) >= 6
+    return hs == aws and (abs(hot - aot) >= 3 or abs(ht - at) >= 6)
 
 RULES = ((RULE, 'Условие №1', eligible), (RULE2, 'Условие №2', eligible2))
 
 def candidate_rules(row, sent):
+    if row.get('league') not in ALLOWED_LEAGUES:
+        return []
     m = minute(row['clock'])
     hs, aws = strict_int(row['hs']), strict_int(row['aws'])
     if not row.get('url') or m is None or m < 10 or hs is None or aws is None:
         return []
     return [rule for rule, _, _ in RULES
-            if (rule != RULE or hs == aws) and state_key(row['url'], rule) not in sent]
+            if hs == aws and state_key(row['url'], rule) not in sent]
 
 def strict_int(text):
     return int(text.strip()) if text and re.fullmatch(r'\d+', text.strip()) else None
@@ -164,22 +167,28 @@ async def run():
             raise
         print('Live rows ready', await page.locator('.event__match--live').count(), flush=True)
         for button in await page.get_by_role('button', name='Display all matches of this league!', exact=True).all():
-            if await button.is_visible():
+            league = await button.evaluate("e => e.closest('.headerLeague__wrapper')?.querySelector('a.headerLeague__title')?.getAttribute('href') || ''")
+            if league in ALLOWED_LEAGUES and await button.is_visible():
                 try:
                     await button.click(timeout=3000)
                 except Exception:
                     print('League expansion unavailable', flush=True)
-        rows = await page.locator('.event__match--live').evaluate_all('''es => es.map(e => ({
-          url: e.querySelector('a.eventRowLink')?.href,
-          clock: e.querySelector('.event__stage')?.textContent || '',
-          hs: e.querySelector('.event__score--home')?.textContent || '',
-          aws: e.querySelector('.event__score--away')?.textContent || ''
-        }))''')
+        rows = await page.locator('.event__match--live').evaluate_all('''es => es.map(e => {
+          let header = e.previousElementSibling;
+          while (header && !header.matches('.headerLeague__wrapper')) header = header.previousElementSibling;
+          return {
+            url: e.querySelector('a.eventRowLink')?.href,
+            league: header?.querySelector('a.headerLeague__title')?.getAttribute('href') || '',
+            clock: e.querySelector('.event__stage')?.textContent || '',
+            hs: e.querySelector('.event__score--home')?.textContent || '',
+            aws: e.querySelector('.event__score--away')?.textContent || ''
+          };
+        })''')
         items = []
         for row in rows:
             pending = candidate_rules(row, saved['sent'])
             if pending:
-                items.append({'url': row['url'], 'rules': pending})
+                items.append({'url': row['url'], 'rules': pending, 'league': row['league']})
         if DRY_RUN and os.environ.get('DIAGNOSTIC_LIMIT'):
             items = items[:int(os.environ['DIAGNOSTIC_LIMIT'])]
         print('Candidate cards', len(items), flush=True)
@@ -206,6 +215,7 @@ async def run():
                         matched_by_rule[rule] += 1
                         if not DRY_RUN:
                             text = ('⚽ ' + label + '\n' + data['home'] + ' — ' + data['away'] +
+                              '\nТурнир: ' + ALLOWED_LEAGUES[data['league']] +
                               '\nМинута: ' + str(data['minute']) +
                               '\nСчёт: ' + str(data['home_score']) + ':' + str(data['away_score']) +
                               '\nУдары всего: ' + str(data['home_total']) + ':' + str(data['away_total']) +

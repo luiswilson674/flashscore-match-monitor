@@ -13,9 +13,16 @@ One notification per match and rule after a successful Telegram response. Failed
 Polling can miss conditions which arise and disappear between checks.
 
 ## Rule 2
-At least 10 minutes played, any score. Zero shots by either team are allowed.
-The absolute difference is at least four shots on target OR at least six total shots.
-Rule 1 still requires a draw. Each rule has independent notification history; old rule-1 hashes remain valid.
+At least 10 minutes played, tied score. Zero shots by either team are allowed.
+The absolute difference is at least three shots on target OR at least six total shots.
+Both rules require a draw. Each rule has independent notification history; old rule-1 hashes remain valid.
+
+## Competition scope (both rules)
+Only the 20 men's national top divisions from the IFFHS 2025 ranking are accepted,
+using exact Flashscore league paths from leagues.json. Unknown competitions fail closed.
+Lower divisions, cups, international competitions, friendlies, women and youth leagues are excluded.
+All regular/championship/relegation stages sharing the same top-division league path are accepted.
+Ranking source: https://www.allfootballapp.com/articles/4293728-iffhs-list-strongest-national-league-2025
 
 ## Delivery setup
 1. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as repository Actions Secrets. Never commit them.

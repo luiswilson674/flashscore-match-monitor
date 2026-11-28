@@ -1,0 +1,26 @@
+{
+  "basis": "IFFHS 2025 top 20 national leagues",
+  "source": "https://www.allfootballapp.com/articles/4293728-iffhs-list-strongest-national-league-2025",
+  "leagues": {
+    "/football/england/premier-league/": "Англия — Premier League",
+    "/football/spain/laliga/": "Испания — LaLiga",
+    "/football/brazil/serie-a/": "Бразилия — Serie A",
+    "/football/italy/serie-a/": "Италия — Serie A",
+    "/football/germany/bundesliga/": "Германия — Bundesliga",
+    "/football/france/ligue-1/": "Франция — Ligue 1",
+    "/football/portugal/liga-portugal/": "Португалия — Liga Portugal",
+    "/football/argentina/liga-profesional/": "Аргентина — Liga Profesional",
+    "/football/netherlands/eredivisie/": "Нидерланды — Eredivisie",
+    "/football/colombia/primera-a/": "Колумбия — Primera A",
+    "/football/turkey/super-lig/": "Турция — Super Lig",
+    "/football/belgium/jupiler-pro-league/": "Бельгия — Jupiler Pro League",
+    "/football/saudi-arabia/saudi-professional-league/": "Саудовская Аравия — Saudi Professional League",
+    "/football/ecuador/liga-pro/": "Эквадор — Liga Pro",
+    "/football/greece/super-league/": "Греция — Super League",
+    "/football/egypt/premier-league/": "Египет — Premier League",
+    "/football/czech-republic/chance-liga/": "Чехия — Chance Liga",
+    "/football/japan/j1-league/": "Япония — J1 League",
+    "/football/paraguay/copa-de-primera/": "Парагвай — Copa de Primera",
+    "/football/cyprus/cyprus-league/": "Кипр — Cyprus League"
+  }
+}
