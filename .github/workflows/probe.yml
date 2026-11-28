@@ -1,0 +1,22 @@
+name: Verify Flashscore
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+      - run: python -m playwright install --with-deps chromium
+      - name: Test Telegram API network access
+        run: python -c 'import urllib.request; print(urllib.request.urlopen("https://api.telegram.org", timeout=15).status)'
+      - name: Check live football data without sending messages
+        env:
+          DRY_RUN: 'true'
+        run: python monitor.py
