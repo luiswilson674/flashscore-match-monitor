@@ -19,8 +19,10 @@ Polling can miss conditions which arise and disappear between checks.
 4. Manual runs default to dry-run. The target schedule covers seven-minute slots across the UTC week.
 
 The browser in this chat successfully displayed live match shots, on-target shots, score and clock.
-Rule unit tests pass. A GitHub runner read three live match cards with numeric statistics and no extraction errors.
-A full live scan is being validated. Bot identity and Telegram network access were verified.
+Rule unit tests pass. A full GitHub runner scan on 2026-11-28 found 209 live matches,
+checked all 79 time/score candidates, read numeric shot statistics for 51, and found one rule match.
+The scan completed with zero errors; 28 cards without shot coverage were skipped.
+Bot identity and Telegram network access were verified.
 Recipient pairing and end-to-end delivery still need completion; scheduled sends are gated on the recipient Secret.
 
 Only match hashes and sent timestamps are stored in state.json. No credentials, chat IDs or
