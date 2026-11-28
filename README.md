@@ -12,6 +12,11 @@ Missing or inconsistent stats never count as zero. Match-level stats cover the e
 One notification per match and rule after a successful Telegram response. Failed delivery remains retryable.
 Polling can miss conditions which arise and disappear between checks.
 
+## Rule 2
+At least 10 minutes played, any score. Zero shots by either team are allowed.
+The absolute difference is at least four shots on target OR at least six total shots.
+Rule 1 still requires a draw. Each rule has independent notification history; old rule-1 hashes remain valid.
+
 ## Delivery setup
 1. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as repository Actions Secrets. Never commit them.
 2. Verify the exact private recipient and a test message before adding TELEGRAM_CHAT_ID.
@@ -33,4 +38,3 @@ full notification messages are committed. Never log Telegram exception URLs.
 
 Run locally for rule tests: python -m unittest -v
 Run a read-only probe: DRY_RUN=true python monitor.py
-

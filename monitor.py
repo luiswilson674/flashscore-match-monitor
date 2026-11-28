@@ -12,6 +12,7 @@ from urllib.parse import urlparse, parse_qs, urljoin
 STATE = Path('state.json')
 DRY_RUN = os.environ.get('DRY_RUN', 'true').lower() == 'true'
 RULE = 'zero-shots-v1'
+RULE2 = 'shot-gap-v1'
 
 def minute(text):
     if re.search(r'half\s*time|half\s*time', text, re.I):
@@ -20,25 +21,49 @@ def minute(text):
     m = re.search(r'(\d{1,3})(?:\s*\+\s*(\d{1,2}))?(?::\d{2})?', text)
     return int(m[1]) + int(m[2] or 0) if m else None
 
-def eligible(data):
+def valid_values(data):
     """Unknown values and inconsistent statistics never count as zero."""
     values = [data.get(k) for k in ('minute', 'home_score', 'away_score',
                'home_total', 'away_total', 'home_target', 'away_target')]
     if any(type(v) is not int or v < 0 for v in values):
+        return None
+    m, hs, aws, ht, at, hot, aot = values
+    if m < 10 or hot > ht or aot > at:
+        return None
+    return values
+
+def eligible(data):
+    values = valid_values(data)
+    if values is None:
         return False
     m, hs, aws, ht, at, hot, aot = values
-    if m < 10 or hs != aws or hot > ht or aot > at:
+    return hs == aws and ((ht == hot == 0 and aot >= 2) or (at == aot == 0 and hot >= 2))
+
+def eligible2(data):
+    values = valid_values(data)
+    if values is None:
         return False
-    return (ht == hot == 0 and aot >= 2) or (at == aot == 0 and hot >= 2)
+    m, hs, aws, ht, at, hot, aot = values
+    return abs(hot - aot) >= 4 or abs(ht - at) >= 6
+
+RULES = ((RULE, 'Условие №1', eligible), (RULE2, 'Условие №2', eligible2))
+
+def candidate_rules(row, sent):
+    m = minute(row['clock'])
+    hs, aws = strict_int(row['hs']), strict_int(row['aws'])
+    if not row.get('url') or m is None or m < 10 or hs is None or aws is None:
+        return []
+    return [rule for rule, _, _ in RULES
+            if (rule != RULE or hs == aws) and state_key(row['url'], rule) not in sent]
 
 def strict_int(text):
     return int(text.strip()) if text and re.fullmatch(r'\d+', text.strip()) else None
 
-def state_key(url):
+def state_key(url, rule=RULE):
     mid = parse_qs(urlparse(url).query).get('mid', [''])[0]
     if not mid:
         raise ValueError('missing match id')
-    return hashlib.sha256((RULE + ':' + mid).encode()).hexdigest()
+    return hashlib.sha256((rule + ':' + mid).encode()).hexdigest()
 
 def telegram(text):
     token = os.environ.get('TELEGRAM_BOT_TOKEN', '')
@@ -119,6 +144,7 @@ async def run():
     saved['sent'] = {k: v for k, v in saved.get('sent', {}).items()
                      if v > time.time() - 14 * 86400}
     checked = matched = sent = errors = available = 0
+    matched_by_rule = {rule: 0 for rule, _, _ in RULES}
     if not DRY_RUN and not all(os.environ.get(k) for k in
                               ('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID')):
         raise RuntimeError('Configure Telegram Secrets before enabling delivery')
@@ -151,12 +177,9 @@ async def run():
         }))''')
         items = []
         for row in rows:
-            m = minute(row['clock'])
-            hs, aws = strict_int(row['hs']), strict_int(row['aws'])
-            if row['url'] and m is not None and m >= 10 and hs is not None and hs == aws:
-                key = state_key(row['url'])
-                if key not in saved['sent']:
-                    items.append({'url': row['url'], 'key': key})
+            pending = candidate_rules(row, saved['sent'])
+            if pending:
+                items.append({'url': row['url'], 'rules': pending})
         if DRY_RUN and os.environ.get('DIAGNOSTIC_LIMIT'):
             items = items[:int(os.environ['DIAGNOSTIC_LIMIT'])]
         print('Candidate cards', len(items), flush=True)
@@ -176,17 +199,20 @@ async def run():
                         available += 1
                         if DRY_RUN:
                             print('Stats parsed:', {k:data[k] for k in ('minute','home_score','away_score','home_total','away_total','home_target','away_target')}, flush=True)
-                    if data and eligible(data):
+                    for rule, label, predicate in RULES:
+                        if rule not in item['rules'] or not data or not predicate(data):
+                            continue
                         matched += 1
+                        matched_by_rule[rule] += 1
                         if not DRY_RUN:
-                            text = ('⚽ Условие №1\n' + data['home'] + ' — ' + data['away'] +
+                            text = ('⚽ ' + label + '\n' + data['home'] + ' — ' + data['away'] +
                               '\nМинута: ' + str(data['minute']) +
                               '\nСчёт: ' + str(data['home_score']) + ':' + str(data['away_score']) +
                               '\nУдары всего: ' + str(data['home_total']) + ':' + str(data['away_total']) +
                               '\nВ створ: ' + str(data['home_target']) + ':' + str(data['away_target']) +
                               '\n' + data['url'])
                             await asyncio.to_thread(telegram, text)
-                            saved['sent'][item['key']] = time.time()
+                            saved['sent'][state_key(item['url'], rule)] = time.time()
                             STATE.write_text(json.dumps(saved, sort_keys=True, indent=2))
                             sent += 1
                 except Exception as exc:
@@ -204,7 +230,7 @@ async def run():
     if not DRY_RUN:
         STATE.write_text(json.dumps(saved, sort_keys=True, indent=2))
     print(json.dumps({'dry_run': DRY_RUN, 'live': len(rows), 'candidates': len(items),
-        'checked': checked, 'statistics_available': available, 'matched': matched, 'sent': sent, 'errors': errors}), flush=True)
+        'checked': checked, 'statistics_available': available, 'matched': matched, 'matched_by_rule': matched_by_rule, 'sent': sent, 'errors': errors}), flush=True)
     if errors and checked == 0:
         raise RuntimeError('No candidate match could be checked')
 
