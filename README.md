@@ -1,4 +1,4 @@
-# Flashscore match monitor — prepared, not deployed
+# Flashscore match monitor
 
 Personal football monitor. No payments, paid runners, caches or workflow artifact storage are configured.
 Standard GitHub-hosted runners in a public repository are the intended runtime.
@@ -12,16 +12,16 @@ Missing or inconsistent stats never count as zero. Match-level stats cover the e
 One notification per match and rule after a successful Telegram response. Failed delivery remains retryable.
 Polling can miss conditions which arise and disappear between checks.
 
-## Before enabling production
-1. Approve public publication of program and generic project description.
-2. Create a public repository and upload these files. Never upload credentials or a chat ID.
-3. Run Actions manually with dry_run=true and verify successful extraction from the GitHub runner.
-4. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as repository Actions Secrets.
-5. Send and verify one test Telegram message, then enable scheduled delivery.
+## Delivery setup
+1. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as repository Actions Secrets. Never commit them.
+2. Verify the exact private recipient and a test message before adding TELEGRAM_CHAT_ID.
+3. The scheduled workflow runs in dry-run mode while TELEGRAM_CHAT_ID is absent.
+4. Manual runs default to dry-run. The target schedule covers seven-minute slots across the UTC week.
 
 The browser in this chat successfully displayed live match shots, on-target shots, score and clock.
-The prepared Python program has unit tests but has NOT been run against Flashscore from GitHub.
-Until runner extraction and Telegram delivery pass, deployment is incomplete.
+Rule unit tests pass. A GitHub runner read three live match cards with numeric statistics and no extraction errors.
+A full live scan is being validated. Bot identity and Telegram network access were verified.
+Recipient pairing and end-to-end delivery still need completion; scheduled sends are gated on the recipient Secret.
 
 Only match hashes and sent timestamps are stored in state.json. No credentials, chat IDs or
 full notification messages are committed. Never log Telegram exception URLs.
