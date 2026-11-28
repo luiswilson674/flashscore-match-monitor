@@ -7,7 +7,7 @@ import re
 import time
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urljoin
 
 STATE = Path('state.json')
 DRY_RUN = os.environ.get('DRY_RUN', 'true').lower() == 'true'
@@ -62,6 +62,9 @@ async def reject_cookies(page):
         await button.click(timeout=2500)
     except Exception:
         pass
+    modal = page.locator('#langBoxModal')
+    if await modal.is_visible():
+        await page.keyboard.press('Escape')
 
 async def stats(page, item):
     await page.goto(item['url'], wait_until='domcontentloaded', timeout=30000)
@@ -69,7 +72,12 @@ async def stats(page, item):
     score = page.locator('.detailScore__wrapper').first
     await score.wait_for(timeout=15000)
     # The main match tab must be active: choose overall match stats, never half stats.
-    await page.get_by_role('tab', name='Stats', exact=True).click(timeout=15000)
+    stats_tab = page.get_by_role('tab', name='Stats', exact=True)
+    await stats_tab.wait_for(timeout=10000)
+    href = await stats_tab.get_attribute('href')
+    if not href:
+        return None
+    await page.goto(urljoin(page.url, href), wait_until='domcontentloaded', timeout=30000)
     label = page.get_by_text('Shots on target', exact=True)
     await label.wait_for(timeout=15000)
     # DOM extraction is limited to the visible match header and stats rows.
@@ -108,7 +116,7 @@ async def run():
     # Keep only public hashed match IDs and timestamps, never chat IDs or tokens.
     saved['sent'] = {k: v for k, v in saved.get('sent', {}).items()
                      if v > time.time() - 14 * 86400}
-    checked = matched = sent = errors = 0
+    checked = matched = sent = errors = available = 0
     if not DRY_RUN and not all(os.environ.get(k) for k in
                               ('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID')):
         raise RuntimeError('Configure Telegram Secrets before enabling delivery')
@@ -155,13 +163,17 @@ async def run():
         for item in items:
             queue.put_nowait(item)
         async def worker():
-            nonlocal checked, matched, sent, errors
+            nonlocal checked, matched, sent, errors, available
             detail = await context.new_page()
             while not queue.empty():
                 item = queue.get_nowait()
                 try:
                     data = await stats(detail, item)
                     checked += 1
+                    if data and all(type(data[k]) is int for k in ('minute','home_total','away_total','home_target','away_target')):
+                        available += 1
+                        if DRY_RUN:
+                            print('Stats parsed:', {k:data[k] for k in ('minute','home_score','away_score','home_total','away_total','home_target','away_target')}, flush=True)
                     if data and eligible(data):
                         matched += 1
                         if not DRY_RUN:
@@ -190,7 +202,7 @@ async def run():
     if not DRY_RUN:
         STATE.write_text(json.dumps(saved, sort_keys=True, indent=2))
     print(json.dumps({'dry_run': DRY_RUN, 'live': len(rows), 'candidates': len(items),
-        'checked': checked, 'matched': matched, 'sent': sent, 'errors': errors}), flush=True)
+        'checked': checked, 'statistics_available': available, 'matched': matched, 'sent': sent, 'errors': errors}), flush=True)
     if errors and checked == 0:
         raise RuntimeError('No candidate match could be checked')
 
