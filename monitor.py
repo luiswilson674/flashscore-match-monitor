@@ -147,6 +147,9 @@ async def run():
                 key = state_key(row['url'])
                 if key not in saved['sent']:
                     items.append({'url': row['url'], 'key': key})
+        if DRY_RUN and os.environ.get('DIAGNOSTIC_LIMIT'):
+            items = items[:int(os.environ['DIAGNOSTIC_LIMIT'])]
+        print('Candidate cards', len(items), flush=True)
         # Three tabs limit load and keep runs shorter than the schedule interval.
         queue = asyncio.Queue()
         for item in items:
@@ -175,6 +178,10 @@ async def run():
                 except Exception as exc:
                     errors += 1
                     print('Match check failed:', type(exc).__name__, flush=True)
+                    if DRY_RUN:
+                        print('Browser detail:', str(exc)[:1800], flush=True)
+                        print('Card URL:', detail.url, flush=True)
+                        print('Available tabs:', await detail.get_by_role('tab').all_text_contents(), flush=True)
                 finally:
                     queue.task_done()
             await detail.close()
