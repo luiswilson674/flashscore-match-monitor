@@ -23,10 +23,14 @@ Rule unit tests pass. A full GitHub runner scan on 2026-11-28 found 209 live mat
 checked all 79 time/score candidates, read numeric shot statistics for 51, and found one rule match.
 The scan completed with zero errors; 28 cards without shot coverage were skipped.
 Bot identity and Telegram network access were verified.
-Recipient pairing and end-to-end delivery still need completion; scheduled sends are gated on the recipient Secret.
+Private recipient pairing and Telegram test delivery succeeded. Both Actions Secrets are configured.
+A production scan on 2026-11-28 checked 53 candidates from 219 live matches, read shot statistics
+for 38, and delivered one matching notification with zero errors. Deduplication state was committed.
+The seven-minute target schedule is configured; its first automatic trigger has not yet been observed.
 
 Only match hashes and sent timestamps are stored in state.json. No credentials, chat IDs or
 full notification messages are committed. Never log Telegram exception URLs.
 
 Run locally for rule tests: python -m unittest -v
 Run a read-only probe: DRY_RUN=true python monitor.py
+
